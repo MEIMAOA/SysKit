@@ -2,6 +2,8 @@
 
 > 于2026年12月6日停止支持，可转移到ShutdownTimer（不支持Windows7）。
 
+> [!WARNING]
+> **已终止支持（EOL）**：本仓库不再维护，**v1.5.0 为最后一个版本**。程序启动时会弹出不可跳过的「已终止支持」窗口并**强制更新**，请转向继任项目 **[ShutdownTimer-Edu](https://github.com/MEIMAOA/ShutdownTimer-Edu)**。后续版本与支持请前往新仓库。
 > 面向验机、装机与电脑维护的 Windows **专业系统工具箱**：系统概览、硬件信息、进程管理、启动项与服务、系统维护、网络诊断、显示与投影、音量、电源、屏幕测试，并集成图吧工具箱入口。
 >
 > 支持 **Windows 7 SP1 / 8 / 8.1 / 10 / 11**，32 位 / 64 位，UTF-8 中文界面，非商业许可开源（PolyForm Noncommercial 1.0.0，禁止商业使用）。
@@ -9,7 +11,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%207%20SP1%2B-0078D4)](#兼容性说明)
 [![.NET](https://img.shields.io/badge/.NET%20Framework-4.6.2%2B-512BD4)](https://dotnet.microsoft.com/download/dotnet-framework)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.4.0-blue)](https://github.com/MEIMAOA/SysKit/releases)
+[![Release](https://img.shields.io/badge/release-v1.5.0-blue)](https://github.com/MEIMAOA/SysKit/releases)
 [![Build](https://github.com/MEIMAOA/SysKit/actions/workflows/build.yml/badge.svg)](https://github.com/MEIMAOA/SysKit/actions/workflows/build.yml)
 
 ![系统概览](docs/shots/light-dashboard.png)
@@ -60,7 +62,7 @@
 | 🔊 音量控制 | 系统主音量（Core Audio）、静音、20/50/80/100% 预设、上一首 / 播放暂停 / 下一首 / 停止、音量合成器、测试提示音 |
 | 🔌 电源管理 | 关机 / 重启 / 注销 / 睡眠 / 锁屏 / 关闭显示器（全部二次确认）、定时关机 / 重启 / 取消定时、倒计时显示 |
 | 🚀 图吧工具箱 | 自动检测本机图吧工具箱、按分类列出工具（CPU-Z / AIDA64 / HWiNFO / CrystalDiskInfo / DiskGenius / FurMark / Prime95 等）、一键启动、**自动下载安装 / 更新图吧工具箱CE**、手动选择目录、打开官网（https://www.tbtool.cn/） |
-| ⚙ 设置与关于 | 亮/暗主题、开机自启（注册表 Run，免管理员）、打开数据目录、恢复默认设置、检查更新（GitHub Releases）、开源协议信息 |
+| ⚙ 设置与关于 | 亮/暗主题、开机自启（注册表 Run，免管理员）、打开数据目录、恢复默认设置、**已终止支持提示与强制迁移入口**、开源协议信息 |
 
 ---
 
@@ -112,11 +114,24 @@ Windows 7 到 Windows 11 的触屏设备、触控板都能获得一致的顺滑�
 
 ---
 
+## 已终止支持与强制更新（v1.5.0）
+
+本版本是「系统工具箱 SysKit」的最后一个版本，已终止支持：
+
+- **更新链接**：全部改为继任项目 <https://github.com/MEIMAOA/ShutdownTimer-Edu>（程序内 GitHub 链接、设置页、自动更新检查均已切换）；
+- **强制更新**：程序每次启动都会弹出不可关闭的「已终止支持」窗口（不能通过 X / Esc / Alt+F4 跳过），只能选择「立即更新到 ShutdownTimer-Edu」或「退出程序」；
+- **自动迁移**：点击「立即更新」后，程序会从 ShutdownTimer-Edu 的 Releases 获取最新 win-x64 包，校验 SHA256，解压到 %LOCALAPPDATA%\ShutdownTimer-Edu\app 并启动新程序，随后 SysKit 自动退出；
+- **离线兜底**：无法访问 GitHub 时，窗口会提示并保留「打开发布页」与「退出程序」；重新联网后再更新即可。
+
+![已终止支持](docs/shots/light-eol.png)
+
 ## 快速开始
 
-1. 打开 [Releases](https://github.com/MEIMAOA/SysKit/releases) 下载最新的 `EduKit-v1.4.0.zip`；
-2. 解压到任意目录（建议不要放在 `C:\Program Files`，避免权限问题）；
-3. 双击 `EduKit.exe` 运行。
+> [!IMPORTANT]
+> **本软件已终止支持**，请前往 [ShutdownTimer-Edu Releases](https://github.com/MEIMAOA/ShutdownTimer-Edu/releases) 下载继任版本。**v1.5.0 是 SysKit 的最后一个版本**，其作用是把旧用户强制迁移到 ShutdownTimer-Edu。
+
+- **已有旧版本用户**：启动后会弹出「已终止支持」强制更新窗口，点击「立即更新到 ShutdownTimer-Edu」即可自动下载新版本、校验 SHA256、解压并启动新程序，随后自动退出；也可「打开发布页」手动下载。
+- **新用户**：直接前往 [ShutdownTimer-Edu](https://github.com/MEIMAOA/ShutdownTimer-Edu) 下载使用，无需再安装 SysKit。
 
 ### 环境要求
 
@@ -149,11 +164,11 @@ cd SysKit
 # 编译（Debug / Release）
 dotnet build EduKit.sln -c Release
 
-# 生成发布压缩包（Release 编译 + 打包到 dist/EduKit-v1.4.0.zip）
+# 生成发布压缩包（Release 编译 + 打包到 dist/EduKit-v1.5.0.zip）
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-构建产物在 `src/EduKit/bin/Release/EduKit.exe`，发布包在 `dist/EduKit-v1.4.0.zip`。
+构建产物在 `src/EduKit/bin/Release/EduKit.exe`，发布包在 `dist/EduKit-v1.5.0.zip`。
 
 ### 自检与截图模式
 
@@ -221,10 +236,10 @@ WinUI 3 / WinUI 2 均不支持 Windows 7，详见上文说明。本项目用 WPF
 程序会在常见位置自动查找，如果放在自定义位置，请到「图吧工具箱」页面点击「选择目录」手动指定，目录选到包含 `图吧工具箱20xx` 文件夹的外层目录即可。也可以直接从官网 [https://www.tbtool.cn/](https://www.tbtool.cn/) 下载安装。
 
 **Q：自动下载安装图吧工具箱失败？**
-请确认网络可以访问 GitHub（github.com / pi.github.com）。如果网络受限，可点击「发布页」手动下载，或在原版官网（https://www.tbtool.cn/）使用网盘下载。下载约 300 MB，请预留磁盘空间。
+请确认网络可以访问 GitHub（github.com / api.github.com）。如果网络受限，可点击「发布页」手动下载，或在原版官网（https://www.tbtool.cn/）使用网盘下载。下载约 300 MB，请预留磁盘空间。
 
-**Q：自动更新 EduKit 失败？**
-自动更新需要程序目录可写（不要把程序放在 Program Files），且需要能访问 GitHub。更新失败时不会影响当前版本运行；可以到 Releases 页面手动下载最新 zip 覆盖。
+**Q：启动时提示「已终止支持」/ 强制更新怎么办？**
+这是 v1.5.0 的预期行为：SysKit 已终止支持，必须先迁移到 ShutdownTimer-Edu 才能继续使用。点击「立即更新到 ShutdownTimer-Edu」会自动下载并启动新程序；如果网络受限，可点「打开发布页」手动下载。更新需要能访问 GitHub，下载约 130 MB，请预留磁盘空间。
 
 **Q：清理或服务操作提示需要管理员权限？**
 涉及系统目录、Windows 更新缓存、系统服务的操作需要管理员权限，点击时选择"是"即可提权；浏览类功能不需要管理员权限。
@@ -239,6 +254,14 @@ WinUI 3 / WinUI 2 均不支持 Windows 7，详见上文说明。本项目用 WPF
 程序不做任何联网上传、不修改系统关键项，源码完全公开可审计。个别杀软对未知小工具敏感，可将 EduKit 目录加入信任列表。
 
 ## 更新日志
+
+### v1.5.0（2026-12-18）· 最终版
+
+- **已终止支持**：本版本为 SysKit 的最后一个版本，不再维护；
+- **更新链接迁移**：更新/下载/ GitHub 链接统一改为继任项目 <https://github.com/MEIMAOA/ShutdownTimer-Edu>；
+- **强制更新**：启动即弹出不可跳过的「已终止支持」窗口，只能「立即更新到 ShutdownTimer-Edu」或「退出程序」；
+- 点击更新会自动下载 ShutdownTimer-Edu 最新发布包、SHA256 校验、解压并启动新程序，随后退出 SysKit；
+- 设置页更新区同步改为已终止支持 / 强制更新提示，版本号 1.5.0。
 
 ### v1.4.0（2026-10-31）
 
@@ -284,7 +307,7 @@ WinUI 3 / WinUI 2 均不支持 Windows 7，详见上文说明。本项目用 WPF
 
 ## English Summary
 
-SysKit is a lightweight, professional Windows system toolbox for PC diagnostics, benchmarking and maintenance. It provides a system overview, detailed hardware inventory (CPU, memory modules, motherboard/BIOS, GPU, disks, device problems, activation), process manager, startup items and Windows services, system maintenance (cleanup, SFC/DISM, network reset), network diagnostics, display/projector control with a dead-pixel test, volume control and power management. It also detects a locally installed TuBa Toolbox (图吧工具箱), launches its tools without redistributing them, and can automatically download/install or update the community edition (图吧工具箱CE) from its GitHub Releases. EduKit can also self-update from its own GitHub Releases with SHA256 verification. It targets **.NET Framework 4.6.2** so it runs on **Windows 7 SP1 / 8 / 8.1 / 10 / 11**. WinUI 3 and WinUI 2 cannot run on Windows 7, so EduKit uses WPF with a hand-written WinUI/Fluent-style theme. Touch scrolling uses inertial panning and a custom smooth scroller. No third-party packages. Released under the PolyForm Noncommercial License 1.0.0: free for personal, educational and other noncommercial use, commercial use requires a separate license.
+**End of support:** SysKit is discontinued; v1.5.0 is the final release and forces migration to [ShutdownTimer-Edu](https://github.com/MEIMAOA/ShutdownTimer-Edu). SysKit is a lightweight, professional Windows system toolbox for PC diagnostics, benchmarking and maintenance. It provides a system overview, detailed hardware inventory (CPU, memory modules, motherboard/BIOS, GPU, disks, device problems, activation), process manager, startup items and Windows services, system maintenance (cleanup, SFC/DISM, network reset), network diagnostics, display/projector control with a dead-pixel test, volume control and power management. It also detects a locally installed TuBa Toolbox (图吧工具箱), launches its tools without redistributing them, and can automatically download/install or update the community edition (图吧工具箱CE) from its GitHub Releases. EduKit can also self-update from its own GitHub Releases with SHA256 verification. It targets **.NET Framework 4.6.2** so it runs on **Windows 7 SP1 / 8 / 8.1 / 10 / 11**. WinUI 3 and WinUI 2 cannot run on Windows 7, so EduKit uses WPF with a hand-written WinUI/Fluent-style theme. Touch scrolling uses inertial panning and a custom smooth scroller. No third-party packages. Released under the PolyForm Noncommercial License 1.0.0: free for personal, educational and other noncommercial use, commercial use requires a separate license.
 
 ## 开源协议
 

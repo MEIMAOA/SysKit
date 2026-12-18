@@ -141,19 +141,19 @@ namespace EduKit
                 try
                 {
                     var updateInfo = await UpdateChecker.CheckAsync();
-                    if (string.IsNullOrEmpty(updateInfo.Error))
+                    if (string.IsNullOrEmpty(updateInfo.Error) && updateInfo.HasUpdate)
                     {
-                        lines.Add("PASS  应用更新检查  -> 最新 v" + updateInfo.LatestVersion +
-                                  "，当前 v" + App.Version);
+                        lines.Add("PASS  迁移目标检查  -> ShutdownTimer-Edu v" + updateInfo.LatestVersion +
+                                  "（" + Native.FormatBytes(updateInfo.AssetSize) + "）");
                     }
                     else
                     {
-                        lines.Add("SKIP  应用更新检查  -> " + updateInfo.Error);
+                        lines.Add("SKIP  迁移目标检查  -> " + (updateInfo.Error ?? "未找到可用发布包"));
                     }
                 }
                 catch (Exception ex)
                 {
-                    lines.Add("SKIP  应用更新检查  -> " + ex.Message);
+                    lines.Add("SKIP  迁移目标检查  -> " + ex.Message);
                 }
 
                 try

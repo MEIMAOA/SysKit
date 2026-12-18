@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using EduKit.Core;
@@ -14,9 +13,13 @@ namespace EduKit
 
         public static MainWindow Shell { get; private set; }
 
-        public static string Version => "1.4.0";
+        public static string Version => "1.5.0";
 
-        public static string ProjectUrl => "https://github.com/MEIMAOA/SysKit";
+        /// <summary>继任项目地址（更新链接指向 ShutdownTimer-Edu）。</summary>
+        public static string ProjectUrl => "https://github.com/MEIMAOA/ShutdownTimer-Edu";
+
+        /// <summary>本仓库（已终止支持）地址。</summary>
+        public static string LegacyProjectUrl => "https://github.com/MEIMAOA/SysKit";
 
         /// <summary>从任意页面跳转到指定模块。</summary>
         public static void Navigate(string key)
@@ -58,50 +61,30 @@ namespace EduKit
             Shell = new MainWindow();
             Shell.Show();
 
-            _ = AutoUpdateAsync();
+            // 最终版：强制更新 —— 启动后弹出不可跳过的「已终止支持」迁移窗口
+            Dispatcher.BeginInvoke(new Action(RunForcedMigration), DispatcherPriority.ApplicationIdle);
         }
 
-        public static UpdateInfo PendingUpdate { get; private set; }
-
-        private static async Task AutoUpdateAsync()
+        private void RunForcedMigration()
         {
-            if (AppData.Settings == null || !AppData.Settings.AutoCheckUpdates)
-            {
-                return;
-            }
-
-            await Task.Delay(4000);
-            var info = await UpdateChecker.CheckAsync();
-            if (info == null || !info.HasUpdate)
-            {
-                return;
-            }
-
-            PendingUpdate = info;
-            if (!AppData.Settings.AutoInstallUpdates)
-            {
-                return;
-            }
-
             try
             {
-                var error = await UpdateChecker.DownloadAndApplyAsync(info, null, System.Threading.CancellationToken.None);
-                if (error == null)
-                {
-                    Current.Shutdown();
-                }
+                var dialog = new Views.EolWindow { Owner = Shell };
+                dialog.ShowDialog();
             }
-            catch
+            catch (Exception ex)
             {
-                // 自动更新失败时保持当前版本运行
+                Log(ex);
             }
+
+            Shutdown();
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             Log(e.Exception);
             MessageBox.Show("程序遇到一个错误，已记录到日志：\r\n" + e.Exception.Message,
-                "EduKit", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "SysKit", MessageBoxButton.OK, MessageBoxImage.Warning);
             e.Handled = true;
         }
 

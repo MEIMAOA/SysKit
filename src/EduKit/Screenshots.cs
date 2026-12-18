@@ -60,6 +60,24 @@ namespace EduKit
                         Capture(shell, path);
                     }
                 }
+                // 额外渲染「已终止支持」强制更新窗口（浅色）
+                Core.AppData.Settings.DarkMode = false;
+                Core.ThemeManager.Apply(false);
+                await Task.Delay(200);
+                var eol = new Views.EolWindow
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -6000,
+                    Top = 0,
+                    ShowInTaskbar = false
+                };
+                eol.Topmost = false;
+                eol.Show();
+                await Task.Delay(2600);
+                eol.UpdateLayout();
+                Capture(eol, Path.Combine(outputDir, "light-eol.png"));
+                eol.CloseForScreenshot();
+                await Task.Delay(200);
 
                 shell.Close();
             }

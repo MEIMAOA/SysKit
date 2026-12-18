@@ -1,10 +1,11 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 
 namespace EduKit.Core
 {
@@ -29,10 +30,19 @@ namespace EduKit.Core
         public string Error { get; set; }
     }
 
-    /// <summary>应用自更新：检查 GitHub Releases → 下载新版本 zip → 校验 → 退出并替换文件后重启。</summary>
+    /// <summary>
+    /// 最终版（v1.5.0）：SysKit 已终止支持，更新链接改为继任项目 ShutdownTimer-Edu。
+    /// 强制更新流程：下载最新 ShutdownTimer-Edu 发布包 → 校验 SHA256 → 解压 → 启动新程序 → 退出 SysKit。
+    /// </summary>
     public static class UpdateChecker
     {
-        private const string Repo = "MEIMAOA/SysKit";
+        public const string SuccessorName = "ShutdownTimer-Edu";
+
+        public const string SuccessorUrl = "https://github.com/MEIMAOA/ShutdownTimer-Edu";
+
+        public const string ReleasesUrl = SuccessorUrl + "/releases/latest";
+
+        private const string Repo = "MEIMAOA/ShutdownTimer-Edu";
 
         public static async Task<UpdateInfo> CheckAsync()
         {
@@ -44,45 +54,48 @@ namespace EduKit.Core
                     return new UpdateInfo { Error = "无法连接 GitHub（可能网络受限）" };
                 }
 
-                var tag = (release.TagName ?? string.Empty).TrimStart('v', 'V');
-                Version latest;
-                if (!Version.TryParse(tag, out latest))
-                {
-                    return new UpdateInfo { Error = "无法解析版本号：" + release.TagName };
-                }
-
-                Version current;
-                if (!Version.TryParse(App.Version, out current))
-                {
-                    current = new Version(1, 0);
-                }
-
                 var info = new UpdateInfo
                 {
-                    HasUpdate = latest > current,
-                    LatestVersion = tag,
-                    ReleaseUrl = release.HtmlUrl,
-                    Notes = release.Body
+                    ReleaseUrl = string.IsNullOrEmpty(release.HtmlUrl) ? ReleasesUrl : release.HtmlUrl,
+                    Notes = release.Body,
+                    LatestVersion = ExtractVersion(release.TagName)
                 };
 
                 if (release.Assets != null)
                 {
+                    GitHubAsset best = null;
                     foreach (var asset in release.Assets)
                     {
                         var name = asset.Name ?? string.Empty;
-                        if (name.StartsWith("EduKit-v", StringComparison.OrdinalIgnoreCase) &&
-                            name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        if (!name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                         {
-                            info.AssetName = name;
-                            info.AssetUrl = asset.DownloadUrl;
-                            info.AssetSize = asset.Size;
-                            break;
+                            continue;
+                        }
+
+                        if (best == null || name.IndexOf("win-x64", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            best = asset;
+                            if (name.IndexOf("win-x64", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                break;
+                            }
+                        }
+                    }
+
+                    if (best != null)
+                    {
+                        info.AssetName = best.Name;
+                        info.AssetUrl = best.DownloadUrl;
+                        info.AssetSize = best.Size;
+                        if (!string.IsNullOrEmpty(best.Digest) &&
+                            best.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            info.Sha256 = best.Digest.Substring(7).ToLowerInvariant();
                         }
                     }
                 }
 
-                // 从更新说明中解析出 SHA256（发布说明中包含 "SHA256：<hash>"）
-                if (!string.IsNullOrEmpty(release.Body))
+                if (string.IsNullOrEmpty(info.Sha256) && !string.IsNullOrEmpty(release.Body))
                 {
                     var match = Regex.Match(release.Body, @"SHA256[：:]\s*([0-9a-fA-F]{64})");
                     if (match.Success)
@@ -91,9 +104,10 @@ namespace EduKit.Core
                     }
                 }
 
-                if (string.IsNullOrEmpty(info.AssetUrl))
+                info.HasUpdate = !string.IsNullOrEmpty(info.AssetUrl);
+                if (!info.HasUpdate)
                 {
-                    info.Error = "该版本没有找到可下载的 EduKit zip 资产";
+                    info.Error = "该版本没有找到可下载的安装包";
                 }
 
                 return info;
@@ -104,91 +118,99 @@ namespace EduKit.Core
             }
         }
 
-        /// <summary>下载并应用更新。成功后调用方应退出程序，更新脚本会在退出后替换文件并重启。</summary>
-        public static async Task<string> DownloadAndApplyAsync(UpdateInfo info,
+        private static string ExtractVersion(string tag)
+        {
+            if (string.IsNullOrEmpty(tag))
+            {
+                return string.Empty;
+            }
+
+            var match = Regex.Match(tag, @"\d+(\.\d+)+");
+            return match.Success ? match.Value : tag.TrimStart('v', 'V');
+        }
+
+        /// <summary>
+        /// 下载并启动 ShutdownTimer-Edu。返回 null 表示成功（调用方可退出）。
+        /// </summary>
+        public static async Task<string> DownloadAndLaunchSuccessorAsync(UpdateInfo info,
             Action<DownloadProgress> onProgress, CancellationToken token)
         {
             if (info == null || string.IsNullOrEmpty(info.AssetUrl))
             {
-                return "没有可用的更新下载地址";
+                return "没有可用的下载地址";
             }
 
-            var appDir = Path.GetDirectoryName(System.Reflection.Assembly.GetEntryAssembly()?.Location ?? string.Empty);
-            if (string.IsNullOrEmpty(appDir) || !Directory.Exists(appDir))
-            {
-                return "无法定位程序目录";
-            }
-
-            // 检查程序目录是否可写
-            try
-            {
-                var probe = Path.Combine(appDir, ".update-test");
-                File.WriteAllText(probe, "ok");
-                File.Delete(probe);
-            }
-            catch
-            {
-                return "程序目录不可写，请把 EduKit 放到有写入权限的目录后再更新";
-            }
-
-            var tempRoot = Path.Combine(Path.GetTempPath(), "EduKit-Update-" + DateTime.Now.Ticks);
-            var zipPath = Path.Combine(tempRoot, string.IsNullOrEmpty(info.AssetName) ? "EduKit-update.zip" : info.AssetName);
-            var extractDir = Path.Combine(tempRoot, "files");
-            Directory.CreateDirectory(tempRoot);
+            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                SuccessorName);
+            var tempRoot = Path.Combine(Path.GetTempPath(), "SysKit-Migrate");
+            var zipPath = Path.Combine(tempRoot,
+                string.IsNullOrEmpty(info.AssetName) ? "ShutdownTimer-Edu.zip" : info.AssetName);
+            var appDir = Path.Combine(root, "app");
 
             try
             {
-                await GitHubClient.DownloadFileAsync(info.AssetUrl, zipPath, onProgress, token).ConfigureAwait(false);
+                Directory.CreateDirectory(tempRoot);
+                await GitHubClient.DownloadFileAsync(info.AssetUrl, zipPath, onProgress, token)
+                    .ConfigureAwait(false);
 
                 if (!string.IsNullOrEmpty(info.Sha256))
                 {
                     var hash = GitHubClient.GetSha256(zipPath);
                     if (!string.Equals(hash, info.Sha256, StringComparison.OrdinalIgnoreCase))
                     {
-                        return "更新包校验失败（SHA256 不匹配），已取消更新";
+                        return "更新包校验失败（SHA256 不匹配）";
                     }
                 }
 
-                Directory.CreateDirectory(extractDir);
-                ZipFile.ExtractToDirectory(zipPath, extractDir);
-
-                if (!File.Exists(Path.Combine(extractDir, "EduKit.exe")))
+                if (Directory.Exists(appDir))
                 {
-                    return "更新包内容不正确（缺少 EduKit.exe）";
+                    Directory.Delete(appDir, true);
                 }
 
-                // 生成替换脚本：等待当前进程退出 → 复制文件 → 重启 → 清理
-                var batPath = Path.Combine(tempRoot, "apply-update.bat");
-                var bat = "@echo off\r\n" +
-                          "chcp 65001 >nul\r\n" +
-                          "set \"SRC=" + extractDir + "\"\r\n" +
-                          "set \"DST=" + appDir + "\"\r\n" +
-                          "set \"PID=" + System.Diagnostics.Process.GetCurrentProcess().Id + "\"\r\n" +
-                          ":wait\r\n" +
-                          "tasklist /fi \"PID eq %PID%\" 2>nul | find /i \"EduKit.exe\" >nul\r\n" +
-                          "if not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait)\r\n" +
-                          "xcopy /y /e /i \"%SRC%\\*\" \"%DST%\\\" >nul\r\n" +
-                          "start \"\" \"%DST%\\EduKit.exe\"\r\n" +
-                          "rmdir /s /q \"" + tempRoot + "\" >nul 2>nul\r\n";
+                Directory.CreateDirectory(appDir);
+                ZipFile.ExtractToDirectory(zipPath, appDir);
 
-                File.WriteAllText(batPath, bat, System.Text.Encoding.Default);
+                var exes = Directory.GetFiles(appDir, "*.exe", SearchOption.AllDirectories)
+                    .Where(f =>
+                    {
+                        var n = Path.GetFileName(f).ToLowerInvariant();
+                        return !n.StartsWith("unins") && n.IndexOf("update", StringComparison.Ordinal) < 0 &&
+                               n.IndexOf("vcredist", StringComparison.Ordinal) < 0;
+                    })
+                    .ToList();
 
-                var startInfo = new System.Diagnostics.ProcessStartInfo
+                if (exes.Count == 0)
                 {
-                    FileName = "cmd.exe",
-                    Arguments = "/c \"" + batPath + "\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
-                    WorkingDirectory = tempRoot
-                };
+                    return "更新包中没有找到可执行文件";
+                }
 
-                System.Diagnostics.Process.Start(startInfo);
+                var main = exes.FirstOrDefault(f =>
+                               Path.GetFileName(f).IndexOf(SuccessorName, StringComparison.OrdinalIgnoreCase) >= 0)
+                           ?? exes.FirstOrDefault(f =>
+                               Path.GetFileName(f).IndexOf("ShutdownTimer", StringComparison.OrdinalIgnoreCase) >= 0)
+                           ?? exes[0];
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = main,
+                    WorkingDirectory = Path.GetDirectoryName(main),
+                    UseShellExecute = true
+                });
+
+                try
+                {
+                    File.Delete(zipPath);
+                }
+                catch
+                {
+                    // 清理失败忽略
+                }
+
                 return null;
             }
             catch (OperationCanceledException)
             {
-                return "更新已取消";
+                return "已取消更新";
             }
             catch (Exception ex)
             {
