@@ -120,10 +120,12 @@ Windows 7 到 Windows 11 的触屏设备、触控板都能获得一致的顺滑�
 
 - **更新链接**：全部改为继任项目 <https://github.com/MEIMAOA/ShutdownTimer-Edu>（程序内 GitHub 链接、设置页、自动更新检查均已切换）；
 - **强制更新**：程序每次启动都会弹出不可关闭的「已终止支持」窗口（不能通过 X / Esc / Alt+F4 跳过），只能选择「立即更新到 ShutdownTimer-Edu」或「退出程序」；
-- **自动迁移**：点击「立即更新」后，程序会从 ShutdownTimer-Edu 的 Releases 获取最新 win-x64 包，校验 SHA256，解压到 %LOCALAPPDATA%\ShutdownTimer-Edu\app 并启动新程序，随后 SysKit 自动退出；
+- **自动迁移**：点击「立即更新」后，程序会从 ShutdownTimer-Edu 的 Releases 获取最新 win-x64 包，采用 **Range 分片并行下载**（32 连接、断点续传式重试、签名链接过期自动刷新，实时显示进度 / 速度 / 剩余时间，并支持「取消下载」）；校验 SHA256 后解压到 `%LOCALAPPDATA%\ShutdownTimer-Edu\app`（不可写时回退 `%APPDATA%` 或程序目录），启动新程序时优先用 CreateProcess（避免「打开文件 - 安全警告」弹窗）并在需要管理员权限时自动回退 UAC 提权，随后 SysKit 自动退出；
 - **离线兜底**：无法访问 GitHub 时，窗口会提示并保留「打开发布页」与「退出程序」；重新联网后再更新即可。
 
 ![已终止支持](docs/shots/light-eol.png)
+
+![强制更新下载进度](docs/shots/eol-progress.png)
 
 ## 快速开始
 
@@ -261,6 +263,9 @@ WinUI 3 / WinUI 2 均不支持 Windows 7，详见上文说明。本项目用 WPF
 - **更新链接迁移**：更新/下载/ GitHub 链接统一改为继任项目 <https://github.com/MEIMAOA/ShutdownTimer-Edu>；
 - **强制更新**：启动即弹出不可跳过的「已终止支持」窗口，只能「立即更新到 ShutdownTimer-Edu」或「退出程序」；
 - 点击更新会自动下载 ShutdownTimer-Edu 最新发布包、SHA256 校验、解压并启动新程序，随后退出 SysKit；
+- **修复强制更新卡在「正在准备下载…」**：GitHub 资源下载改为 Range 分片并行 + 重试 + 实时进度回调，避免大文件整包 GET 在某些网络 / 代理环境下长时间无响应；新增「取消下载」按钮，状态细分「连接 / 下载 / 校验 / 解压 / 启动」；
+- 迁移安装目录在 `%LOCALAPPDATA%` 不可写时自动回退到 `%APPDATA%` 或程序目录；迁移下载的临时文件改存安装目录，不再依赖 `%TEMP%`；
+- 启动新程序改用 CreateProcess 并清除下载标记（Zone.Identifier），避免「打开文件 - 安全警告」弹窗（该弹窗此前可能被置顶的强制更新窗口遮挡）；启动前临时取消窗口置顶；
 - 设置页更新区同步改为已终止支持 / 强制更新提示，版本号 1.5.0。
 
 ### v1.4.0（2026-10-31）

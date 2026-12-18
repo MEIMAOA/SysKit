@@ -70,9 +70,10 @@ namespace EduKit.Views
             MigrateButton.IsEnabled = false;
             OpenButton.IsEnabled = false;
             ExitButton.IsEnabled = false;
+            CancelButton.Visibility = Visibility.Visible;
             Progress.Visibility = Visibility.Visible;
             Progress.Value = 0;
-            StatusText.Text = "正在准备下载…";
+            StatusText.Text = "正在连接下载服务器…";
 
             try
             {
@@ -85,9 +86,21 @@ namespace EduKit.Views
                                           progress.SpeedText +
                                           (string.IsNullOrEmpty(progress.EtaText)
                                               ? ""
-                                              : " · 剩余 " + progress.EtaText);
+                                              : " · 剩余 " + progress.EtaText) +
+                                          "（" + progress.Percent.ToString("0") + "%）";
                     }));
-                }, _cts.Token);
+                }, _cts.Token, status =>
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        StatusText.Text = status;
+                        if (status.StartsWith("正在启动", StringComparison.Ordinal))
+                        {
+                            // 启动新程序时临时取消置顶，避免遮挡可能出现的 UAC / 安全提示
+                            Topmost = false;
+                        }
+                    }));
+                });
 
                 if (error == null)
                 {
@@ -115,12 +128,23 @@ namespace EduKit.Views
                 _busy = false;
                 _cts?.Dispose();
                 _cts = null;
+                CancelButton.Visibility = Visibility.Collapsed;
                 if (!_allowClose)
                 {
+                    Topmost = true;
                     MigrateButton.IsEnabled = true;
                     OpenButton.IsEnabled = true;
                     ExitButton.IsEnabled = true;
                 }
+            }
+        }
+
+        private void CancelDownload_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy)
+            {
+                StatusText.Text = "正在取消下载…";
+                _cts?.Cancel();
             }
         }
 

@@ -67,6 +67,8 @@
                                 Margin="10,0,0,0" Click="Open_Click" />
                         <Button x:Name="ExitButton" Content="退出程序" Style="{StaticResource BtnSubtle}"
                                 Margin="10,0,0,0" Click="Exit_Click" />
+                        <Button x:Name="CancelButton" Content="取消下载" Style="{StaticResource BtnSubtle}"
+                                Margin="10,0,0,0" Click="CancelDownload_Click" Visibility="Collapsed" />
                     </StackPanel>
                     <TextBlock Text="强制更新：无法跳过本窗口；必须完成更新或退出程序。" Style="{StaticResource Caption}"
                                Margin="0,12,0,0" TextWrapping="Wrap" />

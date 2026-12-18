@@ -118,6 +118,48 @@ namespace EduKit.Core
             }
         }
 
+        /// <summary>删除文件上的 Zone.Identifier 备用数据流（解除“来自 Internet”标记），失败忽略。</summary>
+        private static void UnblockFile(string path)
+        {
+            try
+            {
+                File.Delete(path + ":Zone.Identifier");
+            }
+            catch
+            {
+                // 文件没有该数据流或不受支持时忽略
+            }
+        }
+
+        /// <summary>迁移安装根目录：优先 %LOCALAPPDATA%\ShutdownTimer-Edu，不可写时回退到 %APPDATA% 或程序目录。</summary>
+        private static string ResolveInstallRoot()
+        {
+            var candidates = new[]
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), SuccessorName),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), SuccessorName),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, SuccessorName)
+            };
+
+            foreach (var candidate in candidates)
+            {
+                try
+                {
+                    Directory.CreateDirectory(candidate);
+                    var probe = Path.Combine(candidate, ".write-test");
+                    File.WriteAllText(probe, "ok");
+                    File.Delete(probe);
+                    return candidate;
+                }
+                catch
+                {
+                    // 尝试下一个候选目录
+                }
+            }
+
+            return candidates[0];
+        }
+
         private static string ExtractVersion(string tag)
         {
             if (string.IsNullOrEmpty(tag))
@@ -133,16 +175,15 @@ namespace EduKit.Core
         /// 下载并启动 ShutdownTimer-Edu。返回 null 表示成功（调用方可退出）。
         /// </summary>
         public static async Task<string> DownloadAndLaunchSuccessorAsync(UpdateInfo info,
-            Action<DownloadProgress> onProgress, CancellationToken token)
+            Action<DownloadProgress> onProgress, CancellationToken token, Action<string> onStatus = null)
         {
             if (info == null || string.IsNullOrEmpty(info.AssetUrl))
             {
                 return "没有可用的下载地址";
             }
 
-            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                SuccessorName);
-            var tempRoot = Path.Combine(Path.GetTempPath(), "SysKit-Migrate");
+            var root = ResolveInstallRoot();
+            var tempRoot = Path.Combine(root, "download");
             var zipPath = Path.Combine(tempRoot,
                 string.IsNullOrEmpty(info.AssetName) ? "ShutdownTimer-Edu.zip" : info.AssetName);
             var appDir = Path.Combine(root, "app");
@@ -150,11 +191,13 @@ namespace EduKit.Core
             try
             {
                 Directory.CreateDirectory(tempRoot);
-                await GitHubClient.DownloadFileAsync(info.AssetUrl, zipPath, onProgress, token)
+                onStatus?.Invoke("正在连接下载服务器…");
+                await GitHubClient.DownloadFileAsync(info.AssetUrl, zipPath, onProgress, token, info.AssetSize)
                     .ConfigureAwait(false);
 
                 if (!string.IsNullOrEmpty(info.Sha256))
                 {
+                    onStatus?.Invoke("下载完成，正在校验 SHA256…");
                     var hash = GitHubClient.GetSha256(zipPath);
                     if (!string.Equals(hash, info.Sha256, StringComparison.OrdinalIgnoreCase))
                     {
@@ -162,13 +205,16 @@ namespace EduKit.Core
                     }
                 }
 
+                onStatus?.Invoke("校验通过，正在解压安装…");
                 if (Directory.Exists(appDir))
                 {
                     Directory.Delete(appDir, true);
                 }
 
                 Directory.CreateDirectory(appDir);
+                UnblockFile(zipPath);
                 ZipFile.ExtractToDirectory(zipPath, appDir);
+                onStatus?.Invoke("正在启动 ShutdownTimer-Edu…");
 
                 var exes = Directory.GetFiles(appDir, "*.exe", SearchOption.AllDirectories)
                     .Where(f =>
@@ -190,12 +236,32 @@ namespace EduKit.Core
                                Path.GetFileName(f).IndexOf("ShutdownTimer", StringComparison.OrdinalIgnoreCase) >= 0)
                            ?? exes[0];
 
-                Process.Start(new ProcessStartInfo
+                // 清除下载标记（Zone.Identifier），避免 ShellExecute 弹出「打开文件 - 安全警告」
+                foreach (var exe in exes)
                 {
-                    FileName = main,
-                    WorkingDirectory = Path.GetDirectoryName(main),
-                    UseShellExecute = true
-                });
+                    UnblockFile(exe);
+                }
+
+                try
+                {
+                    // 优先用 CreateProcess 直接启动，绕过 ShellExecute 的安全警告（该对话框可能被强制更新窗口遮挡）
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = main,
+                        WorkingDirectory = Path.GetDirectoryName(main),
+                        UseShellExecute = false
+                    });
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    // 目标需要管理员权限（UAC）等场景回退到 ShellExecute
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = main,
+                        WorkingDirectory = Path.GetDirectoryName(main),
+                        UseShellExecute = true
+                    });
+                }
 
                 try
                 {
@@ -210,6 +276,18 @@ namespace EduKit.Core
             }
             catch (OperationCanceledException)
             {
+                try
+                {
+                    if (File.Exists(zipPath))
+                    {
+                        File.Delete(zipPath);
+                    }
+                }
+                catch
+                {
+                    // ignored
+                }
+
                 return "已取消更新";
             }
             catch (Exception ex)

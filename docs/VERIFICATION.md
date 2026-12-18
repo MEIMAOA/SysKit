@@ -10,12 +10,12 @@ EduKit.exe --selftest .\selftest.txt
 
 退出码 `0` 表示全部通过，非 `0` 表示存在失败项（报告中会标出 `FAIL` 行）。
 
-## 最近一次结果（v1.5.0 · 最终版，已终止支持）
+## 最近一次结果（v1.5.0 · 最终版，已终止支持 · 2026-12-18 修复发布）
 
 测试环境：Windows 11（x86 进程）、.NET Framework 4.8、.NET SDK 10.0.100。
 
 ```text
-EduKit 自检 2026-12-18 19:04:23
+EduKit 自检 2026-12-18 20:34:52
 版本 1.5.0，.NET 4.0.30319.42000，x86
 数据目录：%APPDATA%\EduKit（可写：True）
 管理员权限：否
@@ -25,7 +25,7 @@ PASS  配置保存并重新加载
 PASS  读取硬件信息  -> 30 项
 PASS  读取磁盘信息
 PASS  读取系统激活状态
-PASS  枚举进程  -> 16 个
+PASS  枚举进程  -> 22 个
 PASS  枚举系统服务  -> 323 个
 PASS  读取启动项  -> 21 项
 PASS  读取网络适配器  -> 8 个适配器
@@ -35,7 +35,7 @@ PASS  枚举分辨率  -> 21 种
 PASS  性能计数器  -> 可用
 SKIP  SMART 硬盘健康  -> 未读取到（磁盘不支持或需要管理员权限）
 PASS  系统音量读取  -> 24%
-PASS  统计临时文件  -> 137 MB
+PASS  统计临时文件  -> 142 MB
 PASS  迁移目标检查  -> ShutdownTimer-Edu v1.2.2.4（130 MB）
 PASS  图吧工具箱在线版本  -> v1.9.3，安装版 284 MB，便携版 381 MB
 PASS  图吧工具箱检测与扫描  -> C:\图吧工具箱，68 个工具
@@ -47,9 +47,32 @@ PASS  图吧工具箱检测与扫描  -> C:\图吧工具箱，68 个工具
 
 - **强制窗口**：普通启动后检测到可见窗口「SysKit 已终止支持」（模态、Topmost），主窗口在其后被禁用，无法跳过（X / Esc / Alt+F4 均被拦截）；
 - **更新链接迁移**：`App.ProjectUrl`、`UpdateChecker` 仓库常量、README、设置页、关于页全部指向 `https://github.com/MEIMAOA/ShutdownTimer-Edu`；
-- **迁移目标**：GitHub API 读取 ShutdownTimer-Edu 最新 Release（v1.2.2.4-Edu，`ShutdownTimer-Edu-v1.2.2.4-win-x64.zip`，约 130 MB），并解析发布说明中的 SHA256；
-- **迁移流程**：下载 → SHA256 校验 → 解压到 `%LOCALAPPDATA%\ShutdownTimer-Edu\app` → 查找并启动可执行文件 → 退出 SysKit（代码路径已编译验证；完整 130 MB 下载未在本次验证环境执行）；
+- **迁移目标**：GitHub API 读取 ShutdownTimer-Edu 最新 Release（v1.2.2.4-Edu，`ShutdownTimer-Edu-v1.2.2.4-win-x64.zip`，136,197,196 字节），并解析 SHA256 `dee6a004…6d1`；
 - **离线兜底**：无法访问 GitHub 时窗口给出错误并保留「打开发布页 / 重试 / 退出程序」。
+
+### 修复：强制更新卡在「正在准备下载…」
+
+**复现与根因**（本机实测）：
+
+- 旧实现使用单次整包 GET 请求 `release-assets.githubusercontent.com`；在本机网络 / 代理环境下，整包 GET 在 25–90 秒内**收不到任何响应头**（curl 与 .NET `HttpClient` / `HttpWebRequest` 均如此），窗口因此一直停在「正在准备下载…」，且没有任何进度回调；
+- 实测带 `Range` 的请求可正常返回 206（256 KB 分片约 4 秒内完成，1 MB 分片约 52 秒），证明「整包 GET 挂起、分片可用」。
+
+**修复内容**：
+
+1. `GitHubClient.DownloadFileAsync` 改为 **Range 分片并行下载**：256 KB 分片、32 连接、每分片最多 4 次重试、签名链接过期（403/401）自动刷新、单分片 90 秒连接超时与 60 秒读超时；
+2. 进度回调从第 1 个分片完成即开始（约 2–3 秒出现），显示已下载 / 总量 / 速度 / 剩余时间 / 百分比；
+3. 强制更新窗口新增「取消下载」按钮；状态细分「连接 → 下载 → 校验 SHA256 → 解压 → 启动」；
+4. 迁移安装根目录依次尝试 `%LOCALAPPDATA%\ShutdownTimer-Edu`、`%APPDATA%\ShutdownTimer-Edu`、程序目录；迁移下载的临时文件改存安装目录（不依赖 `%TEMP%`）；
+5. 启动新程序改用 CreateProcess（`UseShellExecute=false`）并清除 `Zone.Identifier` 下载标记，避免「打开文件 - 安全警告」弹窗（该弹窗此前被置顶的强制更新窗口遮挡，导致流程停住）；需要管理员权限时回退 ShellExecute（UAC）；启动阶段临时取消窗口置顶；
+6. 服务器不支持 Range 时自动退回普通流式下载；取消 / 失败时清理未完成的 zip。
+
+**修复后实测**：
+
+| 测试 | 结果 |
+| --- | --- |
+| 迁移服务全流程（真实 136 MB 包） | 约 236 秒下载完成（峰值约 560 KB/s，353 次进度回调）→ SHA256 校验通过 → 解压 889 个文件 / 327.1 MB → 启动 ShutdownTimer-Edu 成功（可见主窗口 `Chronos-MainWindow`）；总耗时 253 秒，返回 `OK` |
+| 强制更新窗口 UI 全流程（模拟点击「立即更新到 ShutdownTimer-Edu」） | 进度条与状态文字实时刷新（截图见 `docs/shots/eol-progress.png`：「正在下载 ShutdownTimer-Edu：20.5 MB / 130 MB · 495 KB/s · 剩余 3 分 46 秒（16%）」）；下载 → 校验 → 解压 → 启动成功，`EduKit.exe` 退出码 0（点击后 271 秒），新程序正常运行 |
+| 取消下载 | 取消后立即停止并清理，可重新点击更新（服务级测试验证） |
 
 ## 覆盖范围
 
@@ -66,13 +89,12 @@ PASS  图吧工具箱检测与扫描  -> C:\图吧工具箱，68 个工具
 
 ## 界面验证
 
-13 个页面 × 亮/暗两套主题 + 「已终止支持」强制更新窗口，共 27 张截图，由 `--render` 离屏渲染生成（见 `docs/shots/`，其中 `light-eol.png` 为强制更新窗口）。
+13 个页面 × 亮/暗两套主题 + 「已终止支持」强制更新窗口 + 下载进度截图，共 28 张截图，由 `--render` 离屏渲染生成（见 `docs/shots/`，`light-eol.png` 为强制更新窗口，`eol-progress.png` 为下载进度实测截图）。
 
 ## 未自动化验证（需要人工环境）
 
-- **完整 130 MB 迁移下载 + 启动 ShutdownTimer-Edu**：本次仅验证了在线版本/SHA 解析与窗口弹出，未实际下载大包；
 - SMART 硬盘健康（需管理员权限，本次以普通权限运行故 SKIP）；
 - 磁盘分析的实际扫描；
-- 图吧工具箱完整下载安装（约 300 MB）；
+- 图吧工具箱完整下载安装（约 300 MB；下载器已按同一 Range 分片实现修复）；
 - 局域网扫描 / 路由跟踪 / 编辑 hosts / 创建还原点（需要真实网络与管理员权限）；
 - 触控手感（无触屏设备）；物理关机 / 重启 / 睡眠（自检刻意不触发）。
